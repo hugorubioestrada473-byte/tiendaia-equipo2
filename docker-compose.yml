@@ -1,4 +1,4 @@
-# TiendaIA - Laboratorio 5 (Parte E: segmentación de redes y proxy perimetral)
+# TiendaIA - Laboratorio 6 (Autenticación, Autorización y Perímetro)
 x-servicio: &servicio
   restart: unless-stopped
   build: &construir
@@ -6,27 +6,37 @@ x-servicio: &servicio
 
 services:
 # ------------------------------ Perímetro
-# Nginx: sirve el cliente web y es la única puerta hacia la API.
   web:
     image: nginx:1.27-alpine
     restart: unless-stopped
     volumes:
       - ./frontend:/usr/share/nginx/html:ro
-      # Configuración del proxy perimetral; reemplaza la de fábrica de Nginx
       - ./perimetro/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    ports: ["8081:80"]          # ÚNICO puerto abierto a la red
-    networks: [publica]         # NO está en "interna": no ve bases de datos
+    ports: ["8081:80"]
+    networks: [publica]
     depends_on: [gateway]
 
   gateway:
     <<: *servicio
     build: {<<: *construir, args: {SERVICIO: gateway}}
-    # Se borró ports: ["8080:8000"]: ya solo se llega por Nginx.
     environment:
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      JWT_SECRET: ${JWT_SECRET:-}
       API_KEY: ${API_KEY_GATEWAY:-}
-    depends_on: [clientes, productos, ventas, ia, rabbitmq, imagenes]
-    networks: [publica, interna]   # puente entre el perímetro y los servicios
+    depends_on: [clientes, productos, ventas, ia, rabbitmq, imagenes, auth]
+    networks: [publica, interna]
+
+# ------------------------------ Autenticación (Lab. 6)
+  auth:
+    <<: *servicio
+    build: {<<: *construir, args: {SERVICIO: auth}}
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      AUTH_DB: /data/auth.db
+    volumes: [auth_data:/data]
+    networks: [interna, publica]
+    ports: ["127.0.0.1:8001:8000"]
 
 # ------------------------------ Bases de datos
   mysql:
@@ -65,8 +75,6 @@ services:
   rabbitmq:
     image: rabbitmq:4-management
     restart: unless-stopped
-    # El panel 15672 queda solo en 127.0.0.1 (esta máquina). Docker no publica
-    # puertos de una red "internal", por eso se agrega la red "gestion".
     ports: ["127.0.0.1:15672:15672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
@@ -95,7 +103,6 @@ services:
     <<: *servicio
     build: {<<: *construir, args: {SERVICIO: ventas}}
     environment:
-      API_KEY: ${API_KEY_VENTAS:-}
       REDIS_HOST: redis
       RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
     depends_on: [redis, clientes, productos, rabbitmq]
@@ -109,7 +116,6 @@ services:
       MODELO_PATH: /modelos/modelo.joblib
       REDIS_HOST: redis
       RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
-      API_KEY: ${API_KEY_IA:-}
     volumes: [modelos:/modelos]
     depends_on: [ventas, rabbitmq]
     networks: [interna]
@@ -126,38 +132,28 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs
     restart: unless-stopped
-    # -volume.max: máximo de volúmenes; -master.volumeSizeLimitMB: tamaño de
-    # cada volumen; -s3.config: archivo con identidades (llaves) y permisos.
-    # ">-" une las líneas siguientes en una sola (mismo comando, solo más legible).
     command: >-
       server -dir=/data -volume.max=100 -master.volumeSizeLimitMB=1024
       -s3 -s3.config=/etc/seaweedfs/s3.json
-    # Antes: ports: ["8333:8333"] (abierto a toda la red). Ahora solo desde esta
-    # máquina, para los scripts de administración (crear_buckets.py).
     ports: ["127.0.0.1:8333:8333"]
     volumes:
       - seaweed_data:/data
-      - ./seaweed/s3.json:/etc/seaweedfs/s3.json:ro # :ro = solo lectura
-    # "publica": Nginx le reenvía las descargas de imágenes (/tiendaia-imagenes/)
+      - ./seaweed/s3.json:/etc/seaweedfs/s3.json:ro
     networks: [interna, publica]
 
-  # Microservicio Imágenes: sube y borra objetos y firma URL de descarga.
   imagenes:
-    <<: *servicio # restart común a todos
+    <<: *servicio
     build: {<<: *construir, args: {SERVICIO: imagenes}}
     environment:
-      - ALMACEN=azure
+      - ALMACEN=s3
       - AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
       - AZURE_PUBLIC_ENDPOINT=http://localhost:10000/devstoreaccount1
       - AZURE_CONTAINER_NAME=bench-contenedor
       - S3_ENDPOINT=http://seaweedfs:8333
-      # Las URL prefirmadas ahora apuntan a Nginx, que reenvía a SeaweedFS
       - S3_PUBLIC_ENDPOINT=http://localhost:8081
       - S3_BUCKET=tiendaia-imagenes
-      - S3_ACCESS_KEY=${S3_ADMIN_KEY}
-      - S3_SECRET_KEY=${S3_ADMIN_SECRET}
-      - API_KEY=${API_KEY_IMAGENES:-}
-    # Orden de arranque: Azurite, S3 y Productos
+      - S3_ACCESS_KEY=svc-imagenes 
+      - S3_SECRET_KEY=${S3_IMAGENES_SECRET}
     depends_on: [azurite, seaweedfs, productos]
     networks: [interna]
 
@@ -182,7 +178,6 @@ services:
       REDIS_HOST: redis
       RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
       IA_URL: "http://ia:8000"
-      API_KEY: ${API_KEY_IA:-}
     depends_on: {rabbitmq: {condition: service_healthy}}
     networks: [interna]
 
@@ -190,10 +185,8 @@ services:
     image: mcr.microsoft.com/azure-storage/azurite
     restart: unless-stopped
     command: azurite-blob --blobHost 0.0.0.0
-    # Antes: "10000:10000" (abierto a toda la red). Ahora solo desde esta máquina;
-    # "gestion" permite publicar el puerto (la red "interna" no puede).
     ports:
-      - "127.0.0.1:10000:10000"
+      - "10000:10000"
     networks: [interna, gestion]
 
 # ------------------------------ Volúmenes
@@ -203,10 +196,11 @@ volumes:
   redis_data:
   modelos:
   seaweed_data:
+  auth_data:
 
 # ------------------------------ Redes
 networks:
-  publica: {}            # red normal (bridge): permite publicar puertos
+  publica: {}
   interna:
-    internal: true       # sin salida a Internet ni puertos publicados
-  gestion: {}            # solo para publicar paneles locales en 127.0.0.1
+    internal: true
+  gestion: {}
