@@ -4,14 +4,16 @@ Ventas lo consulta por HTTP; el API Gateway le reenvía las peticiones externas.
 Laboratorio 4: PUT /productos/{id}/imagen guarda la clave del objeto en S3.
 """
 import os
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from seguridad import requiere_servicio  # Lab. 6: valida x-api-key con Auth
 from pydantic import BaseModel, Field
 from pymongo import MongoClient, ReturnDocument
 
 # MONGO_URL llega por variable de entorno (mongodb://mongo:27017)
 db = MongoClient(os.environ["MONGO_URL"])["tienda"]
 db.productos.create_index("id", unique=True)
-app = FastAPI(title="TiendaIA - Productos")
+app = FastAPI(title="TiendaIA - Productos",
+              dependencies=[Depends(requiere_servicio)])  # Lab. 6
 
 
 class ProductoIn(BaseModel):

@@ -5,7 +5,8 @@ No llama a otros servicios: el microservicio Ventas lo consulta por HTTP para
 validar que un cliente exista, y el API Gateway le reenvía las peticiones externas.
 """
 import os
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+from seguridad import requiere_servicio  # Lab. 6: valida x-api-key con Auth
 from pydantic import BaseModel, Field
 from sqlalchemy import (Column, Integer, MetaData, String, Table, create_engine,
                         delete, insert, select, update)
@@ -31,7 +32,8 @@ clientes = Table(
 )
 meta.create_all(engine) # crea la tabla si no existe
 
-app = FastAPI(title="TiendaIA - Clientes")
+app = FastAPI(title="TiendaIA - Clientes",
+              dependencies=[Depends(requiere_servicio)])  # Lab. 6
 
 # ---------------------------------------------------------------- Modelo de entrada
 class ClienteIn(BaseModel):
@@ -110,4 +112,3 @@ def eliminar(cliente_id: int):
     if r.rowcount == 0:
         raise HTTPException(404, "Cliente no encontrado")
     # Sin return: 204 No Content indica éxito sin cuerpo de respuesta
-    

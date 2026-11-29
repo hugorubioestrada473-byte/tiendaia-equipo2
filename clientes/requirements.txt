@@ -5,3 +5,4 @@ redis>=5.0 # cliente de Redis, donde se guardan las ventas
 requests>=2.31 # cliente HTTP para consultar a Clientes y Productos
 sqlalchemy
 pymysql
+requests>=2.31

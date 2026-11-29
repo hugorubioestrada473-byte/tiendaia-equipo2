@@ -57,7 +57,8 @@ def callback(ch, method, properties, body):
           flush=True,
       )
       try:
-        response = requests.post(f"{IA_URL}/ia/train", timeout=120)
+        response = requests.post(f"{IA_URL}/ia/train", timeout=120,
+                      headers={"x-api-key": os.getenv("API_KEY", "")})
         print(
             f"[Response] Código de estado de reentrenamiento:"
             f" {response.status_code}",

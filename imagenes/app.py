@@ -9,7 +9,8 @@ import os
 import uuid  # nombres únicos: dos fotos nunca se sobrescriben entre sí
 
 import requests  # cliente HTTP para llamar al microservicio Productos
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from seguridad import requiere_servicio  # Lab. 6: valida x-api-key con Auth
 
 from almacen import AlmacenS3
 from almacen_azure import AlmacenAzure  # <-- Importación directa sin el paquete 'imagenes.'
@@ -35,8 +36,10 @@ else:
 
 TIEMPO_ESPERA = 5  # segundos máximos de espera a Productos
 sesion = requests.Session()  # reutiliza conexiones TCP con Productos
+sesion.headers.update({"x-api-key": os.getenv("API_KEY", "")})
 
-app = FastAPI(title="TiendaIA - Imágenes")
+app = FastAPI(title="TiendaIA - Imágenes",
+              dependencies=[Depends(requiere_servicio)])  # Lab. 6
 
 
 # ---------------------------------------------------------------- Subir imagen
