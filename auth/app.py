@@ -1,16 +1,19 @@
 """Auth-Service de TiendaIA (Laboratorio 6): identidad de personas y de servicios.
+
 - Personas (usuarios): inician sesión con usuario y contraseña y reciben un JWT firmado
-(HS256) que incluye sus roles; el API Gateway lo verifica en cada petición.
+  (HS256) que incluye sus roles; el API Gateway lo verifica en cada petición.
 - Servicios (microservicios): se identifican con una API Key; aquí solo se guarda su
-hash SHA-256 y los demás servicios la validan llamando a /auth/validar-clave.
+  hash SHA-256 y los demás servicios la validan llamando a /auth/validar-clave.
 Guarda todo en una base SQLite propia (un archivo en el volumen /data).
 """
+
 import hashlib  # funciones hash: PBKDF2 para contraseñas y SHA-256 para API Keys
 import hmac  # compare_digest: comparación en tiempo constante
 import os
 import secrets  # generador aleatorio criptográficamente seguro (sales y claves)
 import sqlite3
 import time
+
 import jwt  # librería PyJWT: crea y verifica JSON Web Tokens
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -191,13 +194,12 @@ def registrar_servicio(s: ServicioIn, _=Depends(requiere_admin)):
 def revocar_servicio(servicio: str, _=Depends(requiere_admin)):
     """Revoca la API Key de un servicio (solo admin).
 
-    Borra la fila del servicio: su clave deja de validarse en Auth. Responde 204
-    (revocada), 401/403 (quien llama no es admin) o 404 (el servicio no existía).
+    Borra el registro del servicio; responde 204 si existía o 404 si no existía.
     """
     cursor = DB.execute("DELETE FROM servicios WHERE servicio=?", (servicio,))
     DB.commit()
-    if cursor.rowcount == 0:  # no se borró ninguna fila: el servicio no existía
-        raise HTTPException(404, "Servicio no registrado")
+    if cursor.rowcount == 0:
+        raise HTTPException(404, "Servicio no encontrado")
 
 
 @app.get("/auth/validar-clave")
