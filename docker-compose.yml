@@ -35,8 +35,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       AUTH_DB: /data/auth.db
     volumes: [auth_data:/data]
-    networks: [interna, publica]
-    ports: ["127.0.0.1:8001:8000"]
+    networks: [interna]
 
 # ------------------------------ Bases de datos
   mysql:
