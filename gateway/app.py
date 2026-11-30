@@ -4,7 +4,10 @@ Lab. 6: autenticación (JWT), autorización por roles y API Key hacia los servic
 Recibe /api/<servicio>/..., revisa el JWT del usuario y sus roles y, si tiene permiso,
 reenvía la petición al microservicio correspondiente agregando la API Key del gateway.
 """
+import base64
+import json
 import os
+from datetime import datetime, timezone
 import jwt  # PyJWT: verificación de los tokens emitidos por el Auth-Service
 import requests  # cliente HTTP para reenviar peticiones a los microservicios
 from fastapi import FastAPI, Request, Response
@@ -123,6 +126,33 @@ async def salud():
             estado[nombre] = False
     return {"gateway": "ok", "servicios": estado}
 
+def _usuario_desde_token(auth_header: str | None) -> str | None:
+    if not auth_header or not auth_header.lower().startswith("bearer "):
+        return None
+    token = auth_header.split(" ", 1)[1].strip()
+    partes = token.split(".")
+    if len(partes) < 2:
+        return None
+    payload_b64 = partes[1] + "=" * (-len(partes[1]) % 4)
+    try:
+        data = json.loads(base64.urlsafe_b64decode(payload_b64.encode("utf-8")).decode("utf-8"))
+        for campo in ("sub", "usuario", "username", "user"):
+            if isinstance(data.get(campo), str) and data[campo]:
+                return data[campo]
+    except Exception:
+        return None
+    return None
+
+def auditar(usuario: str | None, metodo: str, ruta_completa: str, codigo: int):
+    """Imprime una linea JSON de auditoria por peticion."""
+    evento = {
+        "fecha": datetime.now(timezone.utc).isoformat(),
+        "usuario": usuario,
+        "metodo": metodo,
+        "ruta": ruta_completa,
+        "codigo": codigo,
+    }
+    print(json.dumps(evento, ensure_ascii=False), flush=True)
 
 @app.api_route("/api/{svc}", methods=["GET", "POST"])
 @app.api_route("/api/{svc}/{ruta:path}", methods=["GET", "POST", "PUT", "DELETE"])
@@ -131,11 +161,16 @@ async def proxy(svc: str, req: Request, ruta: str = ""):
     Devuelve tal cual el cuerpo, el código HTTP y el tipo de contenido que responda el
     servicio. Responde 404 si el servicio no existe y 401/403 si no se autoriza.
     """
+    ruta_completa = req.url.path + (f"?{req.url.query}" if req.url.query else "")
+
     if svc not in RUTAS:
+        auditar(None, req.method, ruta or ruta_completa, 404)
         return Response(status_code=404)
 
-    usuario, error = autorizar(req.method, svc, ruta, req.headers.get("authorization"))
+    auth_header = req.headers.get("authorization")
+    usuario, error = autorizar(req.method, svc, ruta, auth_header)
     if error:
+        auditar(_usuario_desde_token(auth_header), req.method, ruta or ruta_completa, error.status_code)
         return error
 
     # Cabeceras hacia el servicio: x-api-key identifica al GATEWAY (servicio a
@@ -167,4 +202,5 @@ async def proxy(svc: str, req: Request, ruta: str = ""):
         timeout=TIEMPO_ESPERA,
         allow_redirects=False,
     )
+    auditar(usuario, req.method, ruta or ruta_completa, r.status_code)
     return Response(r.content, r.status_code, media_type=r.headers.get("content-type"))
