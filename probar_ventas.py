@@ -5,10 +5,10 @@ import urllib.request
 token = os.environ.get("TV", "")
 headers = {"Content-Type": "application/json"}
 if token:
-headers["Authorization"] = f"Bearer {token}"
+ headers["Authorization"] = f"Bearer {token}"
 
 for url in ["http://localhost:8000/api/ventas", "http://localhost:8000/ventas"]:
-req = urllib.request.Request(
+ req = urllib.request.Request(
     url,
     data=b'{"cliente_id":1,"producto_id":1,"cantidad":1}',
     headers=headers,
