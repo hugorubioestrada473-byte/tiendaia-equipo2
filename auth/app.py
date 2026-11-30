@@ -187,6 +187,19 @@ def registrar_servicio(s: ServicioIn, _=Depends(requiere_admin)):
     }
 
 
+@app.delete("/auth/servicios/{servicio}", status_code=204)
+def revocar_servicio(servicio: str, _=Depends(requiere_admin)):
+    """Revoca la API Key de un servicio (solo admin).
+
+    Borra la fila del servicio: su clave deja de validarse en Auth. Responde 204
+    (revocada), 401/403 (quien llama no es admin) o 404 (el servicio no existía).
+    """
+    cursor = DB.execute("DELETE FROM servicios WHERE servicio=?", (servicio,))
+    DB.commit()
+    if cursor.rowcount == 0:  # no se borró ninguna fila: el servicio no existía
+        raise HTTPException(404, "Servicio no registrado")
+
+
 @app.get("/auth/validar-clave")
 def validar_clave(x_api_key: str | None = Header(default=None)):
     """Indica qué servicio es dueño de una API Key (cabecera x-api-key).
