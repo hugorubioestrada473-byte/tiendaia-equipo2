@@ -14,6 +14,10 @@ RABBITMQ_HOST = os.getenv("RABBITMQ_HOST", "rabbitmq")
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
 IA_URL = os.getenv("IA_URL", "http://ia:8000")
 
+# CAMBIO 1: acepta una URL amqp:// (con usuario y clave) o un nombre de host
+PARAMS = (pika.URLParameters(RABBITMQ_HOST) if "://" in RABBITMQ_HOST
+          else pika.ConnectionParameters(host=RABBITMQ_HOST))
+
 EXCHANGE_NAME = "tienda.eventos"
 QUEUE_NAME = "ia_listener"
 ROUTING_KEY = "venta.*"
@@ -25,10 +29,11 @@ def conectar_servicios():
 
   while True:
     try:
-      print(f"[*] Conectando a RabbitMQ en {RABBITMQ_HOST}...", flush=True)
-      connection = pika.BlockingConnection(
-          pika.ConnectionParameters(host=RABBITMQ_HOST)
-      )
+      # CAMBIO 2: no imprimir usuario ni clave
+      print(f"[*] Conectando a RabbitMQ en {RABBITMQ_HOST.split('@')[-1]}...",
+            flush=True)
+      # CAMBIO 3: usar PARAMS en lugar de ConnectionParameters(host=...)
+      connection = pika.BlockingConnection(PARAMS)
       channel = connection.channel()
       print("[x] Conectado exitosamente a RabbitMQ", flush=True)
       return r, channel

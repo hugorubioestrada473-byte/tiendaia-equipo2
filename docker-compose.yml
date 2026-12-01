@@ -35,8 +35,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       AUTH_DB: /data/auth.db
     volumes: [auth_data:/data]
-    networks: [interna, publica]
-    ports: ["127.0.0.1:8001:8000"]
+    networks: [interna]
 
 # ------------------------------ Bases de datos
   mysql:
@@ -75,6 +74,9 @@ services:
   rabbitmq:
     image: rabbitmq:4-management
     restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
     ports: ["127.0.0.1:15672:15672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
@@ -104,7 +106,7 @@ services:
     build: {<<: *construir, args: {SERVICIO: ventas}}
     environment:
       REDIS_HOST: redis
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_HOST: amqp://ventas:${RMQ_CLAVE_VENTAS}@rabbitmq:5672/%2F
       API_KEY: ${API_KEY_VENTAS:-}
     depends_on: [redis, clientes, productos, rabbitmq]
     networks: [interna]
@@ -112,11 +114,11 @@ services:
   ia:
     <<: *servicio
     build: {<<: *construir, args: {SERVICIO: ia_service}}
-    environment:
+    environment: &entorno_ia
       VENTAS_URL: http://ventas:8000
       MODELO_PATH: /modelos/modelo.joblib
       REDIS_HOST: redis
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_HOST: amqp://ia:${RMQ_CLAVE_IA}@rabbitmq:5672/%2F
       API_KEY: ${API_KEY_IA:-}
     volumes: [modelos:/modelos]
     depends_on: [ventas, rabbitmq]
@@ -127,7 +129,7 @@ services:
     build: {<<: *construir, args: {SERVICIO: notificaciones}}
     environment:
       REDIS_HOST: redis
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_HOST: amqp://notificaciones:${RMQ_CLAVE_NOTIF}@rabbitmq:5672/%2F
     depends_on: {rabbitmq: {condition: service_healthy}}
     networks: [interna]
 
@@ -165,9 +167,8 @@ services:
     build: {<<: *construir, args: {SERVICIO: ia_service}}
     command: ["python", "worker.py"]
     environment:
-      MODELO_PATH: /modelos/modelo.joblib
-      REDIS_HOST: redis
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      <<: *entorno_ia
+      RABBITMQ_HOST: amqp://worker:${RMQ_CLAVE_WORKER}@rabbitmq:5672/%2F
       RETARDO_MS: "200"
     volumes: [modelos:/modelos]
     depends_on: {rabbitmq: {condition: service_healthy}}
@@ -179,7 +180,7 @@ services:
     command: ["python", "listener.py"]
     environment:
       REDIS_HOST: redis
-      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
+      RABBITMQ_HOST: amqp://listener:${RMQ_CLAVE_LISTENER}@rabbitmq:5672/%2F
       IA_URL: "http://ia:8000"
       API_KEY: ${API_KEY_IA:-}
     depends_on: {rabbitmq: {condition: service_healthy}}
