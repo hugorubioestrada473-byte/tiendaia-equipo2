@@ -1,4 +1,4 @@
-# TiendaIA - Laboratorio 6 (Autenticación, Autorización y Perímetro)
+# TiendaIA - Laboratorio 7 (HTTPS con Caddy y Perímetro)
 x-servicio: &servicio
   restart: unless-stopped
   build: &construir
@@ -6,13 +6,23 @@ x-servicio: &servicio
 
 services:
 # ------------------------------ Perímetro
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    networks: [publica]
+    environment: {DOMINIO: "${DOMINIO:-localhost}"}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web]
+
   web:
     image: nginx:1.27-alpine
     restart: unless-stopped
     volumes:
       - ./frontend:/usr/share/nginx/html:ro
       - ./perimetro/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-    ports: ["8081:80"]
     networks: [publica]
     depends_on: [gateway]
 
@@ -198,6 +208,7 @@ volumes:
   modelos:
   seaweed_data:
   auth_data:
+  caddy_data:
 
 # ------------------------------ Redes
 networks:

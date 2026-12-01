@@ -1,0 +1,15 @@
+# Lab. 7: HTTPS delante del perímetro del Lab. 5 (Caddy como proxy inverso con TLS).
+# Cadena: navegador -> Caddy (HTTPS, 443) -> web (Nginx, perímetro) -> gateway.
+# Local: DOMINIO=localhost (Caddy usa su propia CA interna; el navegador avisa).
+# En una VM: DOMINIO=<ip-publica>.sslip.io obtiene un certificado real de Let's Encrypt.
+# {$DOMINIO:localhost} lee la variable de entorno DOMINIO; si falta, usa localhost.
+{$DOMINIO:localhost} {
+    # Reenvía todo el tráfico, ya descifrado, al Nginx del perímetro (servicio "web",
+    # puerto 80) por la red "publica" de Docker. Nginx sigue sirviendo el cliente web,
+    # aplicando el límite de peticiones y reenviando /api/ y /health al gateway.
+    reverse_proxy web:80
+    # HSTS: indica al navegador que use solo HTTPS con este sitio durante un año.
+    header Strict-Transport-Security "max-age=31536000"
+    # Quita la cabecera Server para no revelar qué software atiende.
+    header -Server
+}
