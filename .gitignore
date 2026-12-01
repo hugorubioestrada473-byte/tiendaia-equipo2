@@ -15,6 +15,14 @@ __pycache__/
 *.py[codz]
 *$py.class
 
+#lab7
+.env
+.env.claves
+secretos/
+root.crt
+clientes_antes.json
+*.bak
+
 # C extensions
 *.so
 
