@@ -55,6 +55,23 @@ def directo(nombre, esperado, clave=""):
     resultados.append((nombre, esperado, int(salida.stdout.strip() or 0)))
 
 
+# --- NUEVO (Parte F, Paso 4): pruebas de permisos de RabbitMQ ---
+def rmq(nombre, esperado, servicio, accion, destino):
+    """Prueba un permiso de RabbitMQ DENTRO del contenedor 'servicio'.
+    PERMITIDO se anota como 200 y RECHAZADO como el código del broker (403)."""
+    salida = subprocess.run(["docker", "compose", "exec", "-T", servicio,
+                             "python", "-", accion, destino],
+                            input=open("scripts/prueba_rmq.py",
+                                       encoding="utf-8").read(),
+                            capture_output=True, encoding="utf-8")
+    texto = salida.stdout.strip()
+    if texto.startswith("RECHAZADO:"):
+        obtenido = int(texto.split()[1])  # "RECHAZADO: 403 ACCESS_REFUSED ..."
+    else:
+        obtenido = 200 if texto == "PERMITIDO" else 0
+    resultados.append((nombre, esperado, obtenido))
+
+
 T = {u: login(u) for u in CLAVES}  # un token por rol
 expirado = jwt.encode({"sub": "admin", "roles": ["admin"],
                        "exp": int(time.time()) - 60}, ENV["JWT_SECRET"], "HS256")
@@ -71,6 +88,12 @@ probar("vendedor: POST productos", 403, "POST", "/api/productos", T["vendedor"],
 probar("analista: GET ventas", 200, "GET", "/api/ventas", T["analista"])
 directo("Clientes directo sin clave", 401)
 directo("Clientes directo con clave falsa", 403, "tia_falsa")
+# --- NUEVO (Parte F, Paso 4): tres rechazos y un control ---
+rmq("worker no puede publicar en tienda.eventos", 403, "worker",
+    "publicar", "tienda.eventos")
+rmq("ventas no puede leer inferencias", 403, "ventas", "leer", "inferencias")
+rmq("ia no puede leer notificaciones", 403, "ia", "leer", "notificaciones")
+rmq("worker sí lee inferencias (control)", 200, "worker", "leer", "inferencias")
 # TODO: agreguen aquí el resto de la matriz (vendedor POST clientes y ventas,
 # analista POST ventas, train, DELETE, clave revocada y almacenamiento).
 
