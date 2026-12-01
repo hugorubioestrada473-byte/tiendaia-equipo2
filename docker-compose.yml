@@ -107,7 +107,6 @@ services:
     environment:
       REDIS_HOST: redis
       RABBITMQ_HOST: amqp://ventas:${RMQ_CLAVE_VENTAS}@rabbitmq:5672/%2F
-      API_KEY: ${API_KEY_VENTAS:-}
     depends_on: [redis, clientes, productos, rabbitmq]
     networks: [interna]
 
@@ -119,7 +118,6 @@ services:
       MODELO_PATH: /modelos/modelo.joblib
       REDIS_HOST: redis
       RABBITMQ_HOST: amqp://ia:${RMQ_CLAVE_IA}@rabbitmq:5672/%2F
-      API_KEY: ${API_KEY_IA:-}
     volumes: [modelos:/modelos]
     depends_on: [ventas, rabbitmq]
     networks: [interna]
@@ -158,7 +156,6 @@ services:
       - S3_BUCKET=tiendaia-imagenes
       - S3_ACCESS_KEY=svc-imagenes
       - S3_SECRET_KEY=${S3_IMAGENES_SECRET}
-      - API_KEY=${API_KEY_IMAGENES:-}
     depends_on: [azurite, seaweedfs, productos]
     networks: [interna]
 
@@ -180,9 +177,8 @@ services:
     command: ["python", "listener.py"]
     environment:
       REDIS_HOST: redis
-      RABBITMQ_HOST: amqp://listener:${RMQ_CLAVE_LISTENER}@rabbitmq:5672/%2F
+      RABBITMQ_HOST: ${RABBITMQ_HOST:-rabbitmq}
       IA_URL: "http://ia:8000"
-      API_KEY: ${API_KEY_IA:-}
     depends_on: {rabbitmq: {condition: service_healthy}}
     networks: [interna]
 
