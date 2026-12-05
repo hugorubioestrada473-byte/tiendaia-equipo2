@@ -100,6 +100,11 @@ services:
     build: {<<: *construir, args: {SERVICIO: clientes}}
     environment:
       DATABASE_URL: mysql+pymysql://tienda:${MYSQL_PASSWORD}@mysql:3306/tienda
+      CLAVE_DATOS_FILE: /run/secrets/clave_datos
+      CLAVE_INDICE_FILE: /run/secrets/clave_indice
+    secrets:
+      - clave_datos
+      - clave_indice
     depends_on: {mysql: {condition: service_healthy}}
     networks: [interna]
 
@@ -216,3 +221,10 @@ networks:
   interna:
     internal: true
   gestion: {}
+
+  # ------------------------------ Secretos
+secrets:
+  clave_datos:
+    file: ./secretos/clave_datos.txt
+  clave_indice:
+    file: ./secretos/clave_indice.txt
