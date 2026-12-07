@@ -1,0 +1,40 @@
+Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-12-07 06:53 UTC
+Nmap scan report for localhost (127.0.0.1)
+Host is up (0.00013s latency).
+Other addresses for localhost (not scanned): ::1
+Not shown: 65523 closed tcp ports (conn-refused)
+PORT      STATE SERVICE
+2000/tcp  open  cisco-sccp
+2222/tcp  open  EtherNetIP-1
+12563/tcp open  unknown
+13005/tcp open  unknown
+16634/tcp open  unknown
+16635/tcp open  unknown
+16636/tcp open  unknown
+28309/tcp open  unknown
+33543/tcp open  unknown
+41175/tcp open  unknown
+41769/tcp open  unknown
+42429/tcp open  unknown
+
+Nmap done: 1 IP address (1 host up) scanned in 2.34 seconds
+SERVICE   PORTS
+State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess                              
+LISTEN 0      511        127.0.0.1:28309      0.0.0.0:*    users:(("MainThread",pid=768,fd=31))
+LISTEN 0      128          0.0.0.0:2000       0.0.0.0:*                                        
+LISTEN 0      128          0.0.0.0:2222       0.0.0.0:*    users:(("sshd",pid=36,fd=3))        
+LISTEN 0      4096       127.0.0.1:42429      0.0.0.0:*    users:(("containerd",pid=77,fd=15)) 
+LISTEN 0      4096   127.0.0.53%lo:53         0.0.0.0:*                                        
+LISTEN 0      4096       127.0.0.1:41175      0.0.0.0:*                                        
+LISTEN 0      512        127.0.0.1:16636      0.0.0.0:*                                        
+LISTEN 0      512        127.0.0.1:16635      0.0.0.0:*                                        
+LISTEN 0      512        127.0.0.1:16634      0.0.0.0:*                                        
+LISTEN 0      4096       127.0.0.1:12563      0.0.0.0:*                                        
+LISTEN 0      4096       127.0.0.1:13005      0.0.0.0:*                                        
+LISTEN 0      511        127.0.0.1:33543      0.0.0.0:*    users:(("MainThread",pid=768,fd=29))
+LISTEN 0      511        127.0.0.1:41769      0.0.0.0:*    users:(("MainThread",pid=655,fd=21))
+LISTEN 0      128             [::]:2000          [::]:*                                        
+LISTEN 0      128             [::]:2222          [::]:*    users:(("sshd",pid=36,fd=4))        
+LISTEN 0      512            [::1]:16636         [::]:*                                        
+LISTEN 0      512            [::1]:16634         [::]:*                                        
+LISTEN 0      512            [::1]:16635         [::]:*                                        
