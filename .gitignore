@@ -245,3 +245,4 @@ bench.env
 bench-b2.env
 *.env
 *.joblib
+bench.env
