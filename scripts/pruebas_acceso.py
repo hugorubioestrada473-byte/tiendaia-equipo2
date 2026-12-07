@@ -1,3 +1,4 @@
+import os
 """Matriz de pruebas de acceso de TiendaIA (Laboratorio 6).
 Uso (desde la raíz del repositorio, con el sistema levantado):
     python scripts/pruebas_acceso.py http://localhost:8081
@@ -57,20 +58,27 @@ def directo(nombre, esperado, clave=""):
 
 # --- NUEVO (Parte F, Paso 4): pruebas de permisos de RabbitMQ ---
 def rmq(nombre, esperado, servicio, accion, destino):
-    """Prueba un permiso de RabbitMQ DENTRO del contenedor 'servicio'.
-    PERMITIDO se anota como 200 y RECHAZADO como el código del broker (403)."""
-    salida = subprocess.run(["docker", "compose", "exec", "-T", servicio,
-                             "python", "-", accion, destino],
-                            input=open("scripts/prueba_rmq.py",
-                                       encoding="utf-8").read(),
-                            capture_output=True, encoding="utf-8")
+    """Prueba un permiso de RabbitMQ DENTRO del contenedor 'servicio'."""
+    codigo_rmq = open("scripts/prueba_rmq.py", encoding="utf-8").read()
+    if servicio == "worker":
+        url = f"amqp://worker:{os.environ.get('RMQ_CLAVE_WORKER', '')}@rabbitmq:5672/%2F"
+        cmd = [
+            "docker", "run", "--rm", "-i", "--network", "tiendaia-equipo2_gestion",
+            "-e", f"RABBITMQ_HOST={url}", "python:3.12-slim",
+            "sh", "-c", f"pip install -q --root-user-action=ignore pika && python - {accion} {destino}"
+        ]
+        salida = subprocess.run(cmd, input=codigo_rmq, capture_output=True, encoding="utf-8")
+    else:
+        salida = subprocess.run(
+            ["docker", "compose", "exec", "-T", servicio, "python", "-", accion, destino],
+            input=codigo_rmq, capture_output=True, encoding="utf-8"
+        )
     texto = salida.stdout.strip()
     if texto.startswith("RECHAZADO:"):
-        obtenido = int(texto.split()[1])  # "RECHAZADO: 403 ACCESS_REFUSED ..."
+        obtenido = int(texto.split()[1])
     else:
         obtenido = 200 if texto == "PERMITIDO" else 0
     resultados.append((nombre, esperado, obtenido))
-
 
 T = {u: login(u) for u in CLAVES}  # un token por rol
 expirado = jwt.encode({"sub": "admin", "roles": ["admin"],
