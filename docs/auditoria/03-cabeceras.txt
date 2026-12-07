@@ -1,0 +1,28 @@
+HTTP/2 200 
+accept-ranges: bytes
+alt-svc: h3=":443"; ma=2592000
+content-type: text/html
+date: Mon, 07 Dec 2026 07:30:11 GMT
+etag: "6b164e23-21ad"
+last-modified: Mon, 07 Dec 2026 06:11:47 GMT
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=31536000
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: DENY
+content-length: 8621
+
+HTTP/2 401 
+alt-svc: h3=":443"; ma=2592000
+content-type: application/json
+date: Mon, 07 Dec 2026 07:30:20 GMT
+referrer-policy: strict-origin-when-cross-origin
+strict-transport-security: max-age=31536000
+vary: Origin
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: DENY
+content-length: 30
+
+docs: 403
+access-control-allow-origin: *
